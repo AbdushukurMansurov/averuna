@@ -10,6 +10,7 @@ export const loginSchema = z.string().trim().toLowerCase().min(3).max(254).refin
 export const passwordSchema = z.string().min(8, "Parol kamida 8 ta belgidan iborat bo'lsin").max(72);
 export const signInSchema = z.object({ login: loginSchema, password: z.string().min(1).max(72) });
 export const signUpSchema = z.object({ email: z.string().trim().email().max(254), password: passwordSchema, fullName: fullNameSchema });
+export const registrationFormSchema = signUpSchema.extend({ confirmPassword: z.string() }).refine((v) => v.password === v.confirmPassword, { message: "Parollar bir xil bo'lishi kerak.", path: ["confirmPassword"] });
 export const staffSchema = z.object({
   role: z.enum(["doctor", "pharmacist"]), fullName: fullNameSchema,
   login: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,32}$/, "Login 3–32 ta lotin harfi, raqam yoki . _ - belgisidan iborat bo'lsin"),

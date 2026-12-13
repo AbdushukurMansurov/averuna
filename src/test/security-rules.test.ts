@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { failedAttempt, prescriptionCodeSchema, staffSchema, sanitizeText } from "@/lib/security-validation";
+import { failedAttempt, prescriptionCodeSchema, staffSchema, sanitizeText, registrationFormSchema, signInSchema } from "@/lib/security-validation";
+
+it("requires matching registration passwords and accepts complete email addresses without changing password bytes", () => {
+  const input = { email: "person@gmail.com", fullName: "Test Patient", password: " StrongPassword! ", confirmPassword: " StrongPassword! " };
+  expect(registrationFormSchema.parse(input).password).toBe(input.password);
+  expect(registrationFormSchema.safeParse({ ...input, confirmPassword: "different" }).success).toBe(false);
+  expect(registrationFormSchema.safeParse({ ...input, email: "@gmail.com" }).success).toBe(false);
+  expect(signInSchema.parse({ login: input.email, password: input.password }).password).toBe(input.password);
+});
 
 it("locks after five failures, not four", () => {
   let state = { failures: 0, lockedUntil: 0 };

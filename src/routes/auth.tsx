@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toAuthEmail } from "@/lib/login";
-import { sanitizeText, signInSchema, signUpSchema, validationMessage } from "@/lib/security-validation";
+import { sanitizeText, signInSchema, registrationFormSchema, validationMessage } from "@/lib/security-validation";
 import { useAuthCooldown } from "@/lib/auth-cooldown";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -41,7 +41,7 @@ function reportAuthError(error: unknown) {
   // Log only the failure reason, never credentials, form values or sessions.
   const message = error instanceof Error ? error.message : "Authentication request failed";
   console.error("Authentication request failed:", message);
-  toast.error(error instanceof Error && error.name === "ZodError" ? validationMessage(error) : uzError(message));
+  toast.error(error instanceof Error && error.name === "ZodError" ? (/Parollar bir xil/.test(message) ? "Parollar bir xil bo'lishi kerak." : validationMessage(error)) : uzError(message));
 }
 
 function AuthPage() {
@@ -86,7 +86,7 @@ function AuthPage() {
     const f = new FormData(e.currentTarget);
     if (f.get("website")) return;
     try {
-      const { email, password, fullName } = signUpSchema.parse({ email: f.get("email"), password: f.get("password"), fullName: f.get("full_name") });
+      const { email, password, fullName } = registrationFormSchema.parse({ email: f.get("email"), password: f.get("password"), confirmPassword: f.get("confirm_password"), fullName: f.get("full_name") });
       setLoading(true);
       const { data, error } = await supabase.auth.signUp({ email, password, options: {
         emailRedirectTo: window.location.origin, data: { full_name: fullName },
@@ -134,12 +134,7 @@ function AuthPage() {
                   <Field name="password" label="Parol (kamida 8 belgi)" type="password" minLength={8} />
                   <div className="space-y-2">
                     <Label htmlFor="confirm_password" className="text-base">Parolni tasdiqlang</Label>
-                    <Input id="confirm_password" name="confirm_password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} className="h-12 text-lg"
-                      onChange={(e) => e.currentTarget.setCustomValidity("")}
-                      onBlur={(e) => {
-                        const password = new FormData(e.currentTarget.form!).get("password");
-                        e.currentTarget.setCustomValidity(e.currentTarget.value === password ? "" : "Parollar bir xil bo'lishi kerak.");
-                      }} />
+                    <Input id="confirm_password" name="confirm_password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} className="h-12 text-lg" />
                   </div>
                   {signupLimit.seconds > 0 && <p role="alert" className="text-destructive">Juda ko'p noto'g'ri urinish. {signupLimit.seconds} soniyadan so'ng qayta urinib ko'ring</p>}
                   <Button size="xl" className="w-full" disabled={loading || !signupLimit.ready || signupLimit.seconds > 0}>{loading ? "Yaratilmoqda…" : "Bemor hisobini yaratish"}</Button>
