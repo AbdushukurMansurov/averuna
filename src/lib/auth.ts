@@ -15,12 +15,20 @@ export function useUser() {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null);
+    let active = true;
+    let sessionChanged = false;
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+      sessionChanged = true;
+      if (!active) return;
+      setUser(session?.user ?? null);
       setReady(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => setUser(session?.user ?? null));
-    return () => data.subscription.unsubscribe();
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active || sessionChanged) return;
+      setUser(data.session?.user ?? null);
+      setReady(true);
+    }).catch(() => { if (active) setReady(true); });
+    return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
   return { user, ready };
 }

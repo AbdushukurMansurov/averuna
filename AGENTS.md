@@ -44,5 +44,6 @@ use the editor.
 - UI sounds come from `src/lib/ui-sound.ts` via the Web Audio API (no audio files): taps use one click listener installed in `__root.tsx` (opt out with `data-sound="off"`), success moments call `playChime()` explicitly, and the mute setting lives in browser localStorage.
 - Share Zod input schemas through `security-validation.ts`; preserve password bytes and validate privileged inputs again server-side to avoid bypassing UI checks.
 - Authentication uses existing hosted accounts only; never recreate administrators from hardcoded credentials because public bootstrap endpoints permit escalation.
+- Registration validates matching passwords without changing their bytes; auth network failures show safe messages and do not count as incorrect credentials, because outages must not lock users out.
 - Client authentication cooldowns are UX deterrents, not trusted backend rate limits; server role checks and database permissions remain authoritative.
 - Apply HTTP security headers in the server response wrapper; allow trusted editor framing only on preview hosts and deny framing on production hosts. Keep CSP limited to document protections, since streaming hydration scripts cannot be reliably allowlisted with precomputed hashes.

@@ -2,3 +2,4 @@
 - [ ] Translate all public pages, dashboards, menus, filters, map popups, receipts, and messages.
 - [ ] Synchronize the browser tab title with language and route.
 - [ ] Verify main screens and remove obsolete translation code.
+- [ ] Restore and verify live login/registration after permission to resume paused Lovable Cloud.
