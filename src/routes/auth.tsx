@@ -26,11 +26,22 @@ export const Route = createFileRoute("/auth")({
 });
 
 function uzError(message: string) {
+  if (/failed to fetch|network|fetch failed|load failed|timeout|timed out/i.test(message)) return "Tarmoq xatosi yoki server bilan aloqa uzildi. Birozdan so'ng qayta urinib ko'ring.";
+  if (/email not confirmed/i.test(message)) return "Email manzilingizni tasdiqlang: pochtangizdagi havolani bosing, so'ng qayta kiring.";
+  if (/rate limit|too many requests/i.test(message)) return "Juda ko'p so'rov yuborildi. Birozdan so'ng qayta urinib ko'ring.";
+  if (/signup.*disabled|signups.*not allowed/i.test(message)) return "Ro'yxatdan o'tish vaqtincha yopilgan. Keyinroq qayta urinib ko'ring.";
   if (/invalid login credentials/i.test(message)) return "Email yoki parol noto'g'ri.";
   if (/already registered|already exists/i.test(message)) return "Bu email bilan hisob allaqachon mavjud. «Kirish» bo'limidan foydalaning.";
   if (/password/i.test(message) && /(weak|pwned|leaked|known)/i.test(message)) return "Bu parol juda oddiy yoki oshkor bo'lgan. Boshqa, murakkabroq parol tanlang.";
   if (/at least/i.test(message)) return "Parol kamida 8 ta belgidan iborat bo'lishi kerak.";
-  return "Xatolik yuz berdi: " + message;
+  return "So'rov bajarilmadi. Birozdan so'ng qayta urinib ko'ring.";
+}
+
+function reportAuthError(error: unknown) {
+  // Log only the failure reason, never credentials, form values or sessions.
+  const message = error instanceof Error ? error.message : "Authentication request failed";
+  console.error("Authentication request failed:", message);
+  toast.error(error instanceof Error && error.name === "ZodError" ? validationMessage(error) : uzError(message));
 }
 
 function AuthPage() {
@@ -42,8 +53,8 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/dashboard" });
-    });
+      if (data.session) navigate({ to: "/dashboard", replace: true });
+    }).catch(reportAuthError);
   }, [navigate]);
 
   async function signIn(e: React.FormEvent<HTMLFormElement>) {
@@ -53,12 +64,17 @@ function AuthPage() {
     try {
       const { login, password } = signInSchema.parse({ login: f.get("email"), password: f.get("password") });
       setLoading(true);
-      const { error } = await supabase.auth.signInWithPassword({ email: toAuthEmail(login), password });
-      if (error) { loginLimit.fail(); toast.error(uzError(error.message)); return; }
+      const { data, error } = await supabase.auth.signInWithPassword({ email: toAuthEmail(login), password });
+      if (error) {
+        if (error.code === "invalid_credentials") loginLimit.fail();
+        reportAuthError(error); return;
+      }
+      if (!data.session) throw new Error("Authentication session missing");
       loginLimit.reset();
-      navigate({ to: "/dashboard" });
+      toast.success("Hisobingizga muvaffaqiyatli kirdingiz!");
+      await navigate({ to: "/dashboard", replace: true });
     } catch (error) {
-      toast.error(validationMessage(error));
+      reportAuthError(error);
     } finally {
       setLoading(false);
     }
@@ -75,12 +91,12 @@ function AuthPage() {
       const { data, error } = await supabase.auth.signUp({ email, password, options: {
         emailRedirectTo: window.location.origin, data: { full_name: fullName },
       } });
-      if (error) { signupLimit.fail(); toast.error(uzError(error.message)); return; }
+      if (error) { reportAuthError(error); return; }
       signupLimit.reset();
-      if (data.session) { toast.success("Hisobingiz yaratildi. Xush kelibsiz!"); navigate({ to: "/dashboard" }); }
+      if (data.session) { toast.success("Hisobingiz yaratildi. Xush kelibsiz!"); await navigate({ to: "/dashboard", replace: true }); }
       else setSent(email);
     } catch (error) {
-      toast.error(validationMessage(error));
+      reportAuthError(error);
     } finally { setLoading(false); }
   }
 
@@ -116,6 +132,15 @@ function AuthPage() {
                   <Field name="full_name" label="To'liq ism-sharif" />
                   <Field name="email" label="Elektron pochta" type="email" />
                   <Field name="password" label="Parol (kamida 8 belgi)" type="password" minLength={8} />
+                  <div className="space-y-2">
+                    <Label htmlFor="confirm_password" className="text-base">Parolni tasdiqlang</Label>
+                    <Input id="confirm_password" name="confirm_password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} className="h-12 text-lg"
+                      onChange={(e) => e.currentTarget.setCustomValidity("")}
+                      onBlur={(e) => {
+                        const password = new FormData(e.currentTarget.form!).get("password");
+                        e.currentTarget.setCustomValidity(e.currentTarget.value === password ? "" : "Parollar bir xil bo'lishi kerak.");
+                      }} />
+                  </div>
                   {signupLimit.seconds > 0 && <p role="alert" className="text-destructive">Juda ko'p noto'g'ri urinish. {signupLimit.seconds} soniyadan so'ng qayta urinib ko'ring</p>}
                   <Button size="xl" className="w-full" disabled={loading || !signupLimit.ready || signupLimit.seconds > 0}>{loading ? "Yaratilmoqda…" : "Bemor hisobini yaratish"}</Button>
                 </form>
